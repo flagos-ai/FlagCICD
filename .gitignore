@@ -1,1 +1,5 @@
 **pycache**
+
+# Runner env files with secrets
+tools/github-action-runner/.env
+tools/github-action-runner/.pat.enc
