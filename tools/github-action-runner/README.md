@@ -12,6 +12,8 @@ accelerator device isolation across 9 chip platforms.
 - **Device isolation**: Soft isolation (environment variables) or hard isolation (cgroups + systemd)
 - **Flexible runtime**: nohup mode (works in containers without systemd) or systemd/launchd service mode
 - **Secure PAT handling**: No `--pat` CLI flag; supports encrypted storage, env vars, or interactive input
+- **Configuration cache**: Settings are saved after confirmation and reused on subsequent runs
+- **Proxy auto-detection**: Picks up `http_proxy`/`HTTPS_PROXY` from the environment and writes them into runner `.env` files
 
 ## Prerequisites
 
@@ -27,7 +29,19 @@ accelerator device isolation across 9 chip platforms.
 ./install.sh
 ```
 
-The script prompts for all configuration interactively.
+The script auto-detects the accelerator platform and presents it as a default.
+Press Enter to accept, or type a different platform name to override:
+
+```
+=== Step 3: Detect accelerator platform ===
+[install] Supported platforms: nvidia, ascend, thead, mthreads, metax, hygon, enflame, iluvatar, kunlun, none
+[install] Detected: nvidia (16 device(s), via nvidia-smi)
+Enter accelerator platform [nvidia]:       ← Enter to accept, or type e.g. "ascend"
+Enter number of devices [16]:              ← Enter to accept detected count
+```
+
+On subsequent runs, previously entered configuration is loaded from cache
+(`~/.config/flagcicd/last-install.conf`), so only the PAT needs to be re-entered.
 
 ### Batch Install (non-interactive)
 
@@ -139,7 +153,7 @@ Format: `flagcicd-<vendor>-<device-type>-<node-id>[-<runner-id>]`
 
 | Field | Source | Example |
 |-------|--------|---------|
-| `vendor` | Auto-detected, user confirms | nvidia, ascend, mthreads |
+| `vendor` | Auto-detected as default, user can override | nvidia, ascend, mthreads |
 | `device-type` | User input | a100, 910c, s5000 |
 | `node-id` | User input (default: hostname) | node01, gpu-rack3 |
 | `runner-id` | Auto (multi-runner only) | 0, 1, 2 |
@@ -191,17 +205,55 @@ Requires `--service-install`, Linux, and systemd. Not supported for Kunlun (auto
 
 ## Proxy Configuration
 
-Proxy settings work in two stages:
+The script auto-detects proxy settings from the current environment (both uppercase and lowercase
+forms) and writes them into each runner's `.env` file using **lowercase** variable names, as
+[recommended by GitHub](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-proxy-servers)
+for Linux/macOS runners.
 
-1. **Install time**: Env vars are exported to the shell for curl API calls and downloads
-2. **Run time**: Written to each runner's `.env` file (lowercase: `http_proxy`, `https_proxy`, `no_proxy`)
+### How it works
 
-Configure via `env.template`:
+1. **Install time**: `install.sh` reads `HTTP_PROXY`/`http_proxy`, `HTTPS_PROXY`/`https_proxy`,
+   and `NO_PROXY`/`no_proxy` from the environment. If only one case is set, it auto-copies to
+   the other so both curl and child processes work.
+2. **Run time**: Each runner's `.env` file receives the lowercase form (`http_proxy`, `https_proxy`,
+   `no_proxy`). The runner process reads these on startup.
+
+### Setting up proxy
+
+**Option 1 — Environment variables before running install.sh:**
+
 ```bash
-HTTP_PROXY="http://proxy.example.com:8080"
-HTTPS_PROXY="http://proxy.example.com:8080"
-NO_PROXY="localhost,127.0.0.1"
+export https_proxy=http://proxy.example.com:8080
+export http_proxy=http://proxy.example.com:8080
+export no_proxy=localhost,127.0.0.1,.internal.com
+./install.sh
 ```
+
+**Option 2 — Via env-file:**
+
+```bash
+# In .env file (chmod 600)
+HTTPS_PROXY=http://proxy.example.com:8080
+HTTP_PROXY=http://proxy.example.com:8080
+NO_PROXY=localhost,127.0.0.1,.internal.com
+```
+
+```bash
+./install.sh --env-file .env
+```
+
+**Option 3 — Manual edit after installation:**
+
+Add proxy lines to each runner's `.env` file:
+
+```bash
+# runner-0/.env
+http_proxy=http://proxy.example.com:8080
+https_proxy=http://proxy.example.com:8080
+no_proxy=localhost,127.0.0.1,.internal.com
+```
+
+Restart runners after editing `.env` files for changes to take effect.
 
 ## PAT Security
 
@@ -215,6 +267,19 @@ Acquisition priority:
 
 After interactive entry, `install.sh` offers to encrypt and save the PAT for reuse
 by `uninstall.sh` and `manage.sh status`.
+
+## Configuration Cache
+
+After confirming the configuration summary (`Proceed with installation?`), all settings except
+the PAT are saved to `~/.config/flagcicd/last-install.conf` (permissions `600`).
+
+On subsequent runs, cached values fill in any options not set via CLI flags or `--env-file`,
+so you don't have to re-enter them. Priority order:
+
+1. CLI flags (highest)
+2. `--env-file` values
+3. Cached config from previous run
+4. Interactive prompts (lowest)
 
 ## Directory Structure
 
@@ -238,13 +303,13 @@ by `uninstall.sh` and `manage.sh status`.
 ├── runner-0/
 │   ├── run.sh, config.sh, ...
 │   ├── .runner
-│   ├── .env                         (devices 0,1,2,3)
+│   ├── .env                         (proxy + devices 0,1,2,3)
 │   ├── runner.pid
 │   └── runner.log
 ├── runner-1/
 │   ├── run.sh, config.sh, ...
 │   ├── .runner
-│   ├── .env                         (devices 4,5,6,7)
+│   ├── .env                         (proxy + devices 4,5,6,7)
 │   ├── runner.pid
 │   └── runner.log
 └── ...
