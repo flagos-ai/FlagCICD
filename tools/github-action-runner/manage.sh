@@ -664,14 +664,26 @@ _cmd_status() {
 
     # Footer info
     echo ""
-    # Detect platform if possible
-    if command -v _detect_accelerator &>/dev/null; then
+    # Read platform from install stub (written by install.sh at install time)
+    local stub="${INSTALL_DIR}/.install-config"
+    local _stub_platform="" _stub_count="" _stub_isolation=""
+    if [ -f "$stub" ]; then
+        _stub_platform=$(grep -E '^ACCEL_PLATFORM=' "$stub" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' || true)
+        _stub_count=$(grep -E '^ACCEL_COUNT=' "$stub" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' || true)
+        _stub_isolation=$(grep -E '^ISOLATION=' "$stub" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' || true)
+    fi
+    if [ -n "$_stub_platform" ] && [ "$_stub_platform" != "none" ]; then
+        echo "Platform: ${_stub_platform} (${_stub_count:-?} devices)"
+    elif command -v _detect_accelerator &>/dev/null; then
+        # Fallback: live detection (pre-existing installations without stub)
         _detect_accelerator 2>/dev/null || true
         if [ "${ACCEL_PLATFORM:-none}" != "none" ]; then
             echo "Platform: ${ACCEL_PLATFORM} (${ACCEL_COUNT:-?} devices)"
         fi
     fi
-    if [ "$isolation_var" != "-" ]; then
+    if [ -n "$_stub_isolation" ]; then
+        echo "Isolation: ${_stub_isolation}$([ "$isolation_var" != "-" ] && echo " (${isolation_var})" || true)"
+    elif [ "$isolation_var" != "-" ]; then
         echo "Isolation: soft (${isolation_var})"
     fi
     echo "Install dir: ${INSTALL_DIR}"

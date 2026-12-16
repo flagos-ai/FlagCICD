@@ -271,10 +271,16 @@ by `uninstall.sh` and `manage.sh status`.
 ## Configuration Cache
 
 After confirming the configuration summary (`Proceed with installation?`), all settings except
-the PAT are saved to `~/.config/flagcicd/last-install.conf` (permissions `600`).
+the PAT are saved to two locations:
 
-On subsequent runs, cached values fill in any options not set via CLI flags or `--env-file`,
-so you don't have to re-enter them. Priority order:
+1. **User-level cache** (`~/.config/flagcicd/last-install.conf`, permissions `600`) — used by
+   subsequent `install.sh` runs to pre-fill defaults.
+2. **Install-dir stub** (`<install-dir>/.install-config`, permissions `600`) — used by
+   `manage.sh` and `uninstall.sh` to read the actual installed configuration (platform, device
+   count, isolation mode, etc.) without re-detecting hardware.
+
+On subsequent install runs, cached values fill in any options not set via CLI flags or
+`--env-file`, so you don't have to re-enter them. Priority order:
 
 1. CLI flags (highest)
 2. `--env-file` values
@@ -290,6 +296,7 @@ so you don't have to re-enter them. Priority order:
 ├── run.sh, config.sh, svc.sh, ...  (runner files)
 ├── .runner                          (runner config)
 ├── .env                             (proxy + isolation vars)
+├── .install-config                  (install-time settings stub)
 ├── .pat.enc                         (encrypted PAT, optional)
 ├── runner.pid                       (PID file when running via nohup)
 └── runner.log                       (log file when running via nohup)
@@ -299,6 +306,7 @@ so you don't have to re-enter them. Priority order:
 
 ```
 ~/actions-runner/
+├── .install-config                  (install-time settings stub)
 ├── .pat.enc                         (shared encrypted PAT)
 ├── runner-0/
 │   ├── run.sh, config.sh, ...

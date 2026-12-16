@@ -72,9 +72,8 @@ _load_cached_config() {
     fi
 }
 
-_save_cached_config() {
-    mkdir -p "$(dirname "$_LAST_CONFIG")"
-    cat > "$_LAST_CONFIG" <<EOF
+_config_content() {
+    cat <<EOF
 # Auto-saved by install.sh — $(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Re-run install.sh to reuse these values; CLI args and --env-file override them.
 ORG="${ORG}"
@@ -90,8 +89,21 @@ RUNNER_GROUP="${RUNNER_GROUP}"
 WORK_DIR="${WORK_DIR}"
 SERVICE_INSTALL="${SERVICE_INSTALL:-false}"
 EOF
+}
+
+_save_cached_config() {
+    # 1. User-level cache (for next install run)
+    mkdir -p "$(dirname "$_LAST_CONFIG")"
+    _config_content > "$_LAST_CONFIG"
     chmod 600 "$_LAST_CONFIG"
     _log "Saved config to ${_LAST_CONFIG}"
+
+    # 2. Install-dir stub (for manage.sh / uninstall.sh to read)
+    local stub="${INSTALL_DIR}/.install-config"
+    mkdir -p "$INSTALL_DIR"
+    _config_content > "$stub"
+    chmod 600 "$stub"
+    _log "Saved install stub to ${stub}"
 }
 
 _prompt() {
@@ -504,9 +516,10 @@ PAT (Personal Access Token):
 
 Configuration Cache:
   After confirming the configuration summary, settings (excluding PAT) are
-  saved to ~/.config/flagcicd/last-install.conf. On subsequent runs, cached
-  values fill in any options not set via CLI flags or --env-file, so you
-  don't have to re-enter them. CLI flags and --env-file always take priority.
+  saved to both ~/.config/flagcicd/last-install.conf (for future installs)
+  and <install-dir>/.install-config (for manage.sh and uninstall.sh).
+  On subsequent runs, cached values fill in any options not set via CLI
+  flags or --env-file. CLI flags and --env-file always take priority.
 
 EOF
     exit 0
