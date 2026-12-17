@@ -293,14 +293,26 @@ _download_runner() {
     RUNNER_TARBALL_PATH="${TMPDIR:-/tmp}/actions-runner-${RUNNER_VERSION}-${RUNNER_PLATFORM}.tar.gz"
 
     if [ -f "$RUNNER_TARBALL_PATH" ]; then
-        _log "Runner package already downloaded: ${RUNNER_TARBALL_PATH}"
-        return
+        # A cached tarball may be truncated (e.g. a previously interrupted
+        # download); verify it is a readable gzip archive before reusing it.
+        if tar -tzf "$RUNNER_TARBALL_PATH" &>/dev/null; then
+            _log "Runner package already downloaded: ${RUNNER_TARBALL_PATH}"
+            return
+        fi
+        _warn "Cached runner package is corrupt; re-downloading."
+        rm -f "$RUNNER_TARBALL_PATH"
     fi
 
     _log "Downloading runner v${RUNNER_VERSION} for ${RUNNER_PLATFORM}..."
-    local curl_args=(-L -o "$RUNNER_TARBALL_PATH" --fail --retry 3 --retry-delay 5)
-    curl "${curl_args[@]}" "$url" \
-        || _fatal "Failed to download runner package from ${url}"
+    # Download to a partial file first so an interrupted curl never leaves a
+    # truncated tarball at the cache path.
+    local partial="${RUNNER_TARBALL_PATH}.partial"
+    local curl_args=(-L -o "$partial" --fail --retry 3 --retry-delay 5)
+    if ! curl "${curl_args[@]}" "$url"; then
+        rm -f "$partial"
+        _fatal "Failed to download runner package from ${url}"
+    fi
+    mv "$partial" "$RUNNER_TARBALL_PATH"
 }
 
 # ---------------------------------------------------------------------------
