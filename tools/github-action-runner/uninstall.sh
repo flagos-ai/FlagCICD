@@ -271,6 +271,8 @@ _deregister_runner() {
     _log "Deregistering runner '${runner_name}'..."
 
     if _fetch_removal_token; then
+        # GitHub Actions runner refuses to run as root unless this variable is set.
+        [ "$(id -u)" = "0" ] && export RUNNER_ALLOW_RUNASROOT=1
         cd "$runner_dir"
         ./config.sh remove --token "$REMOVAL_TOKEN" 2>&1 || {
             _warn "config.sh remove failed for '${runner_name}'. You may need to remove it manually from GitHub org settings."

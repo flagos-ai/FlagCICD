@@ -782,6 +782,9 @@ echo ""
 echo "=== Step 9: Install runners ==="
 mkdir -p "$INSTALL_DIR"
 
+# GitHub Actions runner refuses to run as root unless this variable is set.
+[ "$(id -u)" = "0" ] && export RUNNER_ALLOW_RUNASROOT=1
+
 for i in $(seq 0 $((NUM_RUNNERS - 1))); do
     _install_single_runner "$i"
     echo ""
