@@ -285,6 +285,8 @@ _start_runner_nohup() {
             source "$env_file"
             set +a
         fi
+        # GitHub Actions runner refuses to run as root unless this variable is set.
+        [ "$(id -u)" = "0" ] && export RUNNER_ALLOW_RUNASROOT=1
         nohup ./run.sh >> "${runner_dir}/runner.log" 2>&1 &
         echo $! > "${runner_dir}/runner.pid"
     )
