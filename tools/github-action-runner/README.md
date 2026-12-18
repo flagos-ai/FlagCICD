@@ -11,6 +11,8 @@ accelerator device isolation across 9 chip platforms.
 - **Multi-runner**: Install N runners on one machine, each bound to a subset of devices
 - **Device isolation**: Soft isolation (environment variables) or hard isolation (cgroups + systemd)
 - **Flexible runtime**: nohup mode (works in containers without systemd) or systemd/launchd service mode
+- **Dual authentication**: Use a pre-obtained runner registration token (skips the GitHub API call)
+  or a PAT; interactive runs prompt you to choose between the two modes
 - **Secure PAT handling**: No `--pat` CLI flag; supports encrypted storage, env vars, or interactive input
 - **Configuration cache**: Settings are saved after confirmation and reused on subsequent runs
 - **Proxy auto-detection**: Picks up `http_proxy`/`HTTPS_PROXY` from the environment and writes them into runner `.env` files
@@ -19,7 +21,9 @@ accelerator device isolation across 9 chip platforms.
 
 - `curl`, `tar`, `jq`, `openssl`
 - `shasum` (macOS) or `sha256sum` (Linux)
-- A GitHub Fine-grained PAT with `organization_self_hosted_runners:write` permission
+- One of:
+  - A runner registration token from GitHub's **Settings → Actions → Runners → New self-hosted runner** page (valid for 1 hour), or
+  - A GitHub Fine-grained PAT with `organization_self_hosted_runners:write` permission
 
 ## Quick Start
 
@@ -41,7 +45,18 @@ Enter number of devices [16]:              ← Enter to accept detected count
 ```
 
 On subsequent runs, previously entered configuration is loaded from cache
-(`~/.config/flagcicd/last-install.conf`), so only the PAT needs to be re-entered.
+(`~/.config/flagcicd/last-install.conf`), so only authentication needs to be re-entered.
+At the authentication step the script asks you to pick a mode:
+
+```
+=== Step 5: Authentication ===
+Select authentication mode:
+  1) Registration token  — paste the token from GitHub's 'Add new runner' UI
+                           (no API call needed; token expires in 1 hour)
+  2) PAT                 — a Personal Access Token; the script exchanges it
+                           for a registration token automatically
+[install] Enter choice [1/2] (default: 2):
+```
 
 ### Batch Install (non-interactive)
 
@@ -87,6 +102,9 @@ Usage: install.sh [OPTIONS]
   --num-runners <N>          Number of runners (default: 1)
   --isolation <MODE>         soft (default) | hard
   --service-install          Pre-install systemd/launchd service unit
+  --token <TOKEN>            Use a pre-obtained runner registration token
+                             (skips GitHub API call; also read from
+                             GITHUB_RUNNER_TOKEN env var)
   --yes                      Skip confirmation prompts
   --help                     Show help
 ```
@@ -255,15 +273,44 @@ no_proxy=localhost,127.0.0.1,.internal.com
 
 Restart runners after editing `.env` files for changes to take effect.
 
-## PAT Security
+## Authentication
 
-The PAT (Personal Access Token) is never passed as a CLI argument to avoid shell history exposure.
+The script supports two mutually exclusive authentication modes. If neither a token
+nor a PAT is pre-supplied, interactive runs prompt you to choose.
+
+### Mode 1 — Registration token
+
+Pass the short-lived token shown by GitHub when you click **Settings → Actions → Runners → New self-hosted runner**,
+or one you generated via the API yourself. No GitHub API call is made during install.
+
+```bash
+# Via CLI flag
+./install.sh --token AXXXXXXXXXXXXXXXXXXXXXXXXXXXXX --device-type a100 --yes
+
+# Via environment variable
+GITHUB_RUNNER_TOKEN=AXXXXX ./install.sh --env-file .env --yes
+```
+
+Priority order for registration token:
+1. `GITHUB_RUNNER_TOKEN` environment variable
+2. `--token` CLI flag
+3. Interactive prompt (mode 1 selected at the choice menu)
+
+Tokens expire after 1 hour. The encrypt-and-save offer is skipped in this mode.
+
+### Mode 2 — PAT (Personal Access Token)
+
+The PAT is never passed as a CLI argument to avoid shell history exposure.
+The script exchanges it for a registration token automatically via the GitHub API.
 
 Acquisition priority:
 1. `GITHUB_PAT` environment variable (for CI/automation)
 2. Encrypted `.pat.enc` file (openssl AES-256-CBC, prompted for password)
 3. `GITHUB_PAT` in `--env-file` (plaintext, file permission checked)
 4. Interactive `read -s` prompt (most secure for manual use)
+
+Required PAT permissions: `organization_self_hosted_runners:write` (fine-grained)
+or `admin:org` (classic).
 
 After interactive entry, `install.sh` offers to encrypt and save the PAT for reuse
 by `uninstall.sh` and `manage.sh status`.
@@ -326,6 +373,7 @@ On subsequent install runs, cached values fill in any options not set via CLI fl
 ## Troubleshooting
 
 ### Runner fails to register
+- If using a registration token: it expires after 1 hour — request a fresh one and re-run
 - Check PAT permissions: needs `organization_self_hosted_runners:write` (fine-grained) or `admin:org` (classic)
 - Check organization name: `--org flagos-ai`
 - Check network/proxy: ensure `api.github.com` and `github.com` are reachable
