@@ -158,6 +158,35 @@ _acquire_pat() {
     _fatal "No PAT provided. Set GITHUB_PAT env var, use --env-file, or run interactively"
 }
 
+_choose_auth_mode() {
+    # Already resolved (--token CLI flag or GITHUB_RUNNER_TOKEN env var)
+    if [ -n "${REGISTRATION_TOKEN:-}" ]; then return; fi
+
+    # Non-interactive: fall through to PAT flow
+    if [ ! -t 0 ]; then
+        _acquire_pat
+        return
+    fi
+
+    echo ""
+    echo "Select authentication mode:"
+    echo "  1) Registration token  — paste the token from GitHub's 'Add new runner' UI"
+    echo "                           (no API call needed; token expires in 1 hour)"
+    echo "  2) PAT                 — a Personal Access Token; the script exchanges it"
+    echo "                           for a registration token automatically"
+    local choice
+    read -rp "${LOG_PREFIX} Enter choice [1/2] (default: 2): " choice
+    case "${choice:-2}" in
+        1)
+            read -rsp "${LOG_PREFIX} Paste registration token: " REGISTRATION_TOKEN; echo ""
+            [ -n "$REGISTRATION_TOKEN" ] || _fatal "Registration token cannot be empty"
+            ;;
+        2|*)
+            _acquire_pat
+            ;;
+    esac
+}
+
 _offer_encrypt_pat() {
     # Only offer when running interactively and PAT was entered manually
     [ -t 0 ] || return 0
@@ -512,19 +541,32 @@ Options:
   --isolation <MODE>         Isolation mode: soft (default) | hard
   --service-install          Pre-install systemd/launchd service unit
 
+  --token <TOKEN>            Use a pre-obtained runner registration token
+                             instead of a PAT.  Skips the GitHub API call.
+                             Also read from GITHUB_RUNNER_TOKEN env var.
+                             Tokens expire after 1 hour.
+
   --yes                      Skip confirmation prompts
   --help                     Show this help and exit
 
 Runner Naming:
   flagcicd-<vendor>-<device-type>-<node-id>[-<runner-id>]
 
-PAT (Personal Access Token):
-  No --pat flag is provided for security (avoids shell history exposure).
-  The PAT is obtained from (in order):
-    1. GITHUB_PAT environment variable
-    2. Encrypted .pat.enc file in install directory
-    3. GITHUB_PAT in --env-file
-    4. Interactive prompt (read -s, not echoed)
+Authentication (two modes, mutually exclusive):
+
+  Registration token (--token / GITHUB_RUNNER_TOKEN):
+    Pass the short-lived token shown by GitHub when you click
+    "Add new runner" in the UI, or one you generated via the API
+    yourself.  No GitHub API call is made during install.
+
+  PAT (Personal Access Token):
+    No --pat flag is provided for security (avoids shell history exposure).
+    The PAT is obtained from (in order):
+      1. GITHUB_PAT environment variable
+      2. Encrypted .pat.enc file in install directory
+      3. GITHUB_PAT in --env-file
+      4. Interactive prompt (read -s, not echoed)
+    The script exchanges the PAT for a registration token automatically.
 
 Configuration Cache:
   After confirming the configuration summary, settings (excluding PAT) are
@@ -556,6 +598,7 @@ SERVICE_INSTALL=""
 ENV_FILE=""
 YES=""
 PAT=""
+REGISTRATION_TOKEN="${GITHUB_RUNNER_TOKEN:-}"
 
 # --- Step 0: Parse arguments ---
 while [ $# -gt 0 ]; do
@@ -572,6 +615,7 @@ while [ $# -gt 0 ]; do
         --num-runners)    NUM_RUNNERS="$2";     shift 2 ;;
         --isolation)      ISOLATION="$2";       shift 2 ;;
         --service-install) SERVICE_INSTALL="true"; shift ;;
+        --token)          REGISTRATION_TOKEN="$2"; shift 2 ;;
         --yes)            YES="true";           shift ;;
         --help)           _usage ;;
         *)                _fatal "Unknown option: $1. Use --help for usage." ;;
@@ -726,11 +770,19 @@ if [ "$ISOLATION" = "hard" ]; then
     fi
 fi
 
-# --- Step 8: Acquire PAT ---
+# --- Step 8: Authentication ---
 echo ""
 echo "=== Step 5: Authentication ==="
-_acquire_pat
-_log "PAT acquired: $(_mask_pat "$PAT")"
+if [ -n "${REGISTRATION_TOKEN:-}" ]; then
+    _log "Using pre-obtained registration token: $(_mask_pat "$REGISTRATION_TOKEN")"
+else
+    _choose_auth_mode
+    if [ -n "${REGISTRATION_TOKEN:-}" ]; then
+        _log "Registration token acquired: $(_mask_pat "$REGISTRATION_TOKEN")"
+    else
+        _log "PAT acquired: $(_mask_pat "$PAT")"
+    fi
+fi
 
 # --- Step 9: Display summary and confirm ---
 echo ""
@@ -746,7 +798,11 @@ echo "  Runner group:   ${RUNNER_GROUP}"
 echo "  Install dir:    ${INSTALL_DIR}"
 echo "  Work dir:       ${WORK_DIR}"
 echo "  Service:        ${SERVICE_INSTALL:-false}"
-echo "  PAT:            $(_mask_pat "$PAT")"
+if [ -n "${REGISTRATION_TOKEN:-}" ]; then
+    echo "  Auth mode:      registration token $(_mask_pat "$REGISTRATION_TOKEN")"
+else
+    echo "  Auth mode:      PAT $(_mask_pat "$PAT")"
+fi
 if [ -n "${HTTP_PROXY:-}" ]; then
     echo "  HTTP Proxy:     ${HTTP_PROXY}"
 fi
@@ -774,8 +830,12 @@ _save_cached_config
 # --- Step 10: Fetch registration token ---
 echo ""
 echo "=== Step 6: Fetch registration token ==="
-_fetch_registration_token
-_log "Registration token acquired (expires in 1 hour)"
+if [ -n "${REGISTRATION_TOKEN:-}" ]; then
+    _log "Skipping API call — using pre-obtained registration token"
+else
+    _fetch_registration_token
+    _log "Registration token acquired (expires in 1 hour)"
+fi
 
 # --- Step 11: Resolve runner version ---
 echo ""
@@ -802,8 +862,10 @@ for i in $(seq 0 $((NUM_RUNNERS - 1))); do
     echo ""
 done
 
-# --- Step 14: Offer to encrypt PAT ---
-_offer_encrypt_pat
+# --- Step 14: Offer to encrypt PAT (PAT mode only) ---
+if [ -z "${REGISTRATION_TOKEN:-}" ]; then
+    _offer_encrypt_pat
+fi
 
 # --- Step 15: Print final summary ---
 echo ""
