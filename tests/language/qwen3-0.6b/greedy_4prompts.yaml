@@ -1,0 +1,52 @@
+# Copyright 2026 FlagOS Contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Example shared test case. The directory path encodes only the two stable
+# dimensions: tests/<scenario>/<model>/. Every orthogonal dimension
+# (stage, type, framework, hardware, priority) lives here in `meta` so the CI
+# selector can filter on it without new directory levels.
+
+meta:
+  scenario: language          # matches the parent scenario dir
+  model: qwen3-0.6b           # matches the parent model dir
+  case: greedy_4prompts
+
+  # --- orthogonal dimensions: filtered by the CI selector, NOT by path ---
+  stage: inference            # train | inference | rl
+  type: accuracy              # accuracy | performance | correctness
+  framework: vllm             # vllm | sglang | flagscale | ...
+  priority: P0                # P0 (weekly must-run) | P1 | P2
+
+  description: >
+    Qwen3-0.6B greedy-decoding accuracy check on vLLM. Runs 4 fixed prompts
+    (temperature=0) and verifies output text against gold values.
+
+resources:
+  platform: cuda              # cuda | rocm | ascend-npu | xpu | cpu
+  device: A100-40GB
+  device_count: 1
+
+env:
+  CUDA_VISIBLE_DEVICES: "0"
+  VLLM_LOGGING_LEVEL: "INFO"
+
+setup:
+  - pip install vllm
+
+run:
+  - python run_infer.py --model Qwen/Qwen3-0.6B --prompts ./prompts.jsonl --out ./outputs/out.jsonl
+
+verify:
+  log_path: ./outputs/out.jsonl
+  gold_values_path: ./gold_values/greedy_4prompts.json
