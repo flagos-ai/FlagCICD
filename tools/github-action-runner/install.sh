@@ -257,6 +257,12 @@ _setup_proxy() {
     HTTP_PROXY="${HTTP_PROXY:-${http_proxy:-}}"
     HTTPS_PROXY="${HTTPS_PROXY:-${https_proxy:-}}"
     NO_PROXY="${NO_PROXY:-${no_proxy:-}}"
+
+    # If only one of HTTP/HTTPS proxy is set, mirror it to the other so that
+    # both plain-HTTP and HTTPS curl calls go through the proxy.
+    [ -z "${HTTPS_PROXY:-}" ] && HTTPS_PROXY="${HTTP_PROXY:-}"
+    [ -z "${HTTP_PROXY:-}" ]  && HTTP_PROXY="${HTTPS_PROXY:-}"
+
     http_proxy="${http_proxy:-${HTTP_PROXY:-}}"
     https_proxy="${https_proxy:-${HTTPS_PROXY:-}}"
     no_proxy="${no_proxy:-${NO_PROXY:-}}"
