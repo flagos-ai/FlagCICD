@@ -548,7 +548,7 @@ _fetch_github_runners() {
     local all_runners="[]"
     while true; do
         local api_url="https://api.github.com/orgs/${ORG}/actions/runners?per_page=100&page=${page}"
-        local curl_args=(-s -w '\n%{http_code}')
+        local curl_args=(-s -w '\n%{http_code}' --connect-timeout 15 --max-time 30)
         curl_args+=(-H "Accept: application/vnd.github+json")
         curl_args+=(-H "Authorization: Bearer ${PAT}")
         curl_args+=(-H "X-GitHub-Api-Version: 2022-11-28")
