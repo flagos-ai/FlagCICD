@@ -275,7 +275,7 @@ _setup_proxy() {
 # ---------------------------------------------------------------------------
 _fetch_registration_token() {
     local api_url="https://api.github.com/orgs/${ORG}/actions/runners/registration-token"
-    local curl_args=(-s -X POST -w '\n%{http_code}')
+    local curl_args=(-s -X POST -w '\n%{http_code}' --connect-timeout 15 --max-time 30)
     curl_args+=(-H "Accept: application/vnd.github+json")
     curl_args+=(-H "Authorization: Bearer ${PAT}")
     curl_args+=(-H "X-GitHub-Api-Version: 2022-11-28")
@@ -299,7 +299,7 @@ _fetch_registration_token() {
 _resolve_runner_version() {
     if [ -n "${RUNNER_VERSION:-}" ]; then return; fi
     _log "Resolving latest runner version..."
-    local curl_args=(-s -w '\n%{http_code}')
+    local curl_args=(-s -w '\n%{http_code}' --connect-timeout 15 --max-time 30)
     curl_args+=(-H "Accept: application/vnd.github+json")
     local response http_status body
     response=$(curl "${curl_args[@]}" "https://api.github.com/repos/actions/runner/releases/latest")
@@ -614,7 +614,7 @@ while [ $# -gt 0 ]; do
         --install-dir)    INSTALL_DIR="$2";     shift 2 ;;
         --num-runners)    NUM_RUNNERS="$2";     shift 2 ;;
         --isolation)      ISOLATION="$2";       shift 2 ;;
-        --service-install) SERVICE_INSTALL="true"; shift ;;
+        --service-install) SERVICE_INSTALL="true"; SERVICE_INSTALL_CLI="true"; shift ;;
         --token)          REGISTRATION_TOKEN="$2"; shift 2 ;;
         --yes)            YES="true";           shift ;;
         --help)           _usage ;;
@@ -728,6 +728,13 @@ _prompt "Enter install directory"          "${HOME}/actions-runner"             
 _prompt "Enter runner group"               "Default"                               RUNNER_GROUP
 _prompt "Enter work directory"             "./_work"                               WORK_DIR
 
+# SERVICE_INSTALL: cached "false" would silence the prompt below, so only a
+# CLI flag / env-file "true" may pre-set it; otherwise ask every time.
+if [ -z "${SERVICE_INSTALL_CLI:-}" ] && [ "${SERVICE_INSTALL:-}" != "true" ]; then
+    SERVICE_INSTALL=""
+    _prompt "Install as system service? (y/n)" "n" SERVICE_INSTALL
+fi
+
 # Normalize
 INSTALL_DIR="${INSTALL_DIR/#\~/$HOME}"
 NUM_RUNNERS="${NUM_RUNNERS:-1}"
@@ -735,6 +742,12 @@ ISOLATION="${ISOLATION:-soft}"
 ORG="${ORG:-flagos-ai}"
 RUNNER_GROUP="${RUNNER_GROUP:-Default}"
 WORK_DIR="${WORK_DIR:-./_work}"
+SERVICE_INSTALL="${SERVICE_INSTALL:-false}"
+# Normalize yes/y/true -> true, everything else -> false
+case "${SERVICE_INSTALL,,}" in
+    y|yes|true|1) SERVICE_INSTALL="true" ;;
+    *)             SERVICE_INSTALL="false" ;;
+esac
 
 # Lowercase device-type and node-id for naming
 DEVICE_TYPE="${DEVICE_TYPE,,}"

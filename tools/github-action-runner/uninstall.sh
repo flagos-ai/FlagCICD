@@ -243,7 +243,7 @@ _stop_runner() {
 # =============================================================================
 _fetch_removal_token() {
     local api_url="https://api.github.com/orgs/${ORG}/actions/runners/remove-token"
-    local curl_args=(-s -X POST -w '\n%{http_code}')
+    local curl_args=(-s -X POST -w '\n%{http_code}' --connect-timeout 15 --max-time 30)
     curl_args+=(-H "Accept: application/vnd.github+json")
     curl_args+=(-H "Authorization: Bearer ${PAT}")
     curl_args+=(-H "X-GitHub-Api-Version: 2022-11-28")
