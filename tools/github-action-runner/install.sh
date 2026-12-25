@@ -286,8 +286,11 @@ _fetch_registration_token() {
     curl_args+=(-H "Authorization: Bearer ${PAT}")
     curl_args+=(-H "X-GitHub-Api-Version: 2022-11-28")
 
-    local response http_status body
-    response=$(curl "${curl_args[@]}" "$api_url")
+    local response http_status body curl_exit=0
+    response=$(curl "${curl_args[@]}" "$api_url") || curl_exit=$?
+    if [ "$curl_exit" -ne 0 ]; then
+        _fatal "curl failed (exit ${curl_exit}) connecting to api.github.com — check network/proxy reachability"
+    fi
     http_status=$(echo "$response" | tail -n1)
     body=$(echo "$response" | sed '$d')
 
@@ -307,8 +310,11 @@ _resolve_runner_version() {
     _log "Resolving latest runner version..."
     local curl_args=(-s -w '\n%{http_code}' --connect-timeout 15 --max-time 30)
     curl_args+=(-H "Accept: application/vnd.github+json")
-    local response http_status body
-    response=$(curl "${curl_args[@]}" "https://api.github.com/repos/actions/runner/releases/latest")
+    local response http_status body curl_exit=0
+    response=$(curl "${curl_args[@]}" "https://api.github.com/repos/actions/runner/releases/latest") || curl_exit=$?
+    if [ "$curl_exit" -ne 0 ]; then
+        _fatal "curl failed (exit ${curl_exit}) resolving runner version — check network/proxy reachability"
+    fi
     http_status=$(echo "$response" | tail -n1)
     body=$(echo "$response" | sed '$d')
     if [ "$http_status" != "200" ]; then
