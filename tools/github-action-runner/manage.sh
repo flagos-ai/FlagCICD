@@ -126,6 +126,9 @@ _parse_target_args() {
 _parse_options() {
     while [ $# -gt 0 ]; do
         case "$1" in
+            all)
+                # status accepts an optional "all" target for symmetry with start/stop
+                shift ;;
             --runner-id)
                 [ $# -ge 2 ] || _fatal "--runner-id requires a value"
                 RUNNER_ID="$2"; shift 2 ;;
@@ -637,6 +640,25 @@ _cmd_status() {
                 pid="-"
                 state="dead"
             fi
+        elif [ "$MODE" = "service" ]; then
+            local svc_name="actions.runner.${ORG}.${rname}.service"
+            local svc_active
+            svc_active=$(systemctl is-active "$svc_name" 2>/dev/null || true)
+            case "$svc_active" in
+                active)
+                    state="running"
+                    pid=$(systemctl show -p MainPID --value "$svc_name" 2>/dev/null || echo "-")
+                    [ "$pid" = "0" ] && pid="-"
+                    if [ "$pid" != "-" ]; then
+                        local secs
+                        secs=$(_get_uptime_seconds "$pid")
+                        uptime=$(_format_uptime "$secs")
+                    fi
+                    ;;
+                failed)   state="dead" ;;
+                inactive) state="stopped" ;;
+                *)        state="stopped" ;;
+            esac
         fi
 
         # GitHub status
