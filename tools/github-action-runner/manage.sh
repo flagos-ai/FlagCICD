@@ -37,6 +37,7 @@ source "${SCRIPT_DIR}/lib/detect_platform.sh"
 # ---------------------------------------------------------------------------
 INSTALL_DIR="${HOME}/actions-runner"
 MODE="nohup"
+MODE_CLI=""          # set to "true" when --mode is passed explicitly
 ORG="flagos-ai"
 RUNNER_ID=""
 TARGET=""
@@ -106,7 +107,7 @@ _parse_target_args() {
                 INSTALL_DIR="$2"; shift 2 ;;
             --mode)
                 [ $# -ge 2 ] || _fatal "--mode requires a value"
-                MODE="$2"; shift 2 ;;
+                MODE="$2"; MODE_CLI="true"; shift 2 ;;
             --env-file)
                 [ $# -ge 2 ] || _fatal "--env-file requires a value"
                 ENV_FILE="$2"; shift 2 ;;
@@ -133,8 +134,7 @@ _parse_options() {
                 INSTALL_DIR="$2"; shift 2 ;;
             --mode)
                 [ $# -ge 2 ] || _fatal "--mode requires a value"
-                MODE="$2"; shift 2 ;;
-            --org)
+                MODE="$2"; MODE_CLI="true"; shift 2 ;;
                 [ $# -ge 2 ] || _fatal "--org requires a value"
                 ORG="$2"; shift 2 ;;
             --env-file)
@@ -732,19 +732,15 @@ main() {
     case "$command" in
         start)
             _parse_target_args "$@"
-            _cmd_start
             ;;
         stop)
             _parse_target_args "$@"
-            _cmd_stop
             ;;
         status)
             _parse_options "$@"
-            _cmd_status
             ;;
         logs)
             _parse_options "$@"
-            _cmd_logs
             ;;
         --help|-h|help)
             _usage
@@ -756,6 +752,27 @@ main() {
         *)
             _fatal "Unknown command: ${command}. Use --help for usage."
             ;;
+    esac
+
+    # After INSTALL_DIR is finalised (possibly set via --install-dir above),
+    # read SERVICE_INSTALL from the stub and honour it — unless the user
+    # already passed --mode explicitly.
+    if [ -z "${MODE_CLI:-}" ]; then
+        local stub="${INSTALL_DIR}/.install-config"
+        if [ -f "$stub" ]; then
+            local _stub_service
+            _stub_service=$(grep -E '^SERVICE_INSTALL=' "$stub" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' || true)
+            if [ "${_stub_service:-false}" = "true" ]; then
+                MODE="service"
+            fi
+        fi
+    fi
+
+    case "$command" in
+        start)  _cmd_start ;;
+        stop)   _cmd_stop ;;
+        status) _cmd_status ;;
+        logs)   _cmd_logs ;;
     esac
 }
 
