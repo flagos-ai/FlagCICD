@@ -135,6 +135,7 @@ _parse_options() {
             --mode)
                 [ $# -ge 2 ] || _fatal "--mode requires a value"
                 MODE="$2"; MODE_CLI="true"; shift 2 ;;
+            --org)
                 [ $# -ge 2 ] || _fatal "--org requires a value"
                 ORG="$2"; shift 2 ;;
             --env-file)
