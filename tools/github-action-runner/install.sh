@@ -380,6 +380,9 @@ _install_single_runner() {
 
     # Configure runner
     _log "Configuring runner '${runner_name}'..."
+    # Remove stale local credentials so config.sh does not refuse with
+    # "already configured" when the directory was not fully cleaned up.
+    rm -f "${runner_dir}/.runner" "${runner_dir}/.credentials" "${runner_dir}/.credentials_rsaparams"
     local config_args=(--unattended)
     config_args+=(--url "https://github.com/${ORG}")
     config_args+=(--token "$REGISTRATION_TOKEN")
