@@ -516,6 +516,24 @@ _install_service() {
         fi
         _log "Installing systemd service..."
         cd "$runner_dir"
+        # If a stale unit file exists (e.g. from a failed previous uninstall),
+        # remove it so svc.sh install does not refuse with "exists".
+        local svc_name
+        svc_name=$(sudo ./svc.sh 2>/dev/null | grep -oE 'actions\.runner\.[^ ]+' | head -1 || true)
+        if [ -z "$svc_name" ]; then
+            # Derive name from runner config as fallback
+            local runner_name
+            runner_name=$(grep -oP '"agentName"\s*:\s*"\K[^"]+' .runner 2>/dev/null || basename "$runner_dir")
+            svc_name="actions.runner.${ORG}.${runner_name}"
+        fi
+        local unit_file="/etc/systemd/system/${svc_name}.service"
+        if [ -f "$unit_file" ]; then
+            _log "Removing stale service unit: ${unit_file}"
+            sudo systemctl stop "${svc_name}.service" 2>/dev/null || true
+            sudo systemctl disable "${svc_name}.service" 2>/dev/null || true
+            sudo rm -f "$unit_file"
+            sudo systemctl daemon-reload
+        fi
         sudo ./svc.sh install "$(whoami)"
         _log "Systemd service installed (not started). Use 'manage.sh start' to start."
     elif [ "$RUNNER_OS" = "osx" ]; then
