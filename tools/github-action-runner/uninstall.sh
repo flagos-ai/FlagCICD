@@ -229,12 +229,10 @@ _stop_runner() {
         os="$(uname -s)"
         if [ "$os" = "Linux" ]; then
             sudo "${runner_dir}/svc.sh" stop 2>/dev/null || true
-            sudo "${runner_dir}/svc.sh" uninstall 2>/dev/null || true
         else
             "${runner_dir}/svc.sh" stop 2>/dev/null || true
-            "${runner_dir}/svc.sh" uninstall 2>/dev/null || true
         fi
-        _log "Service for '${runner_name}' uninstalled"
+        _log "Service for '${runner_name}' stopped"
     fi
 }
 
@@ -274,11 +272,32 @@ _deregister_runner() {
         # GitHub Actions runner refuses to run as root unless this variable is set.
         [ "$(id -u)" = "0" ] && export RUNNER_ALLOW_RUNASROOT=1
         cd "$runner_dir"
+        # config.sh remove handles stop + svc uninstall + GitHub deregistration in one step.
         ./config.sh remove --token "$REMOVAL_TOKEN" 2>&1 || {
             _warn "config.sh remove failed for '${runner_name}'. You may need to remove it manually from GitHub org settings."
+            # Fall back: uninstall the service unit manually so systemd is left clean.
+            if [ -f "${runner_dir}/svc.sh" ]; then
+                local os
+                os="$(uname -s)"
+                if [ "$os" = "Linux" ]; then
+                    sudo "${runner_dir}/svc.sh" uninstall 2>/dev/null || true
+                else
+                    "${runner_dir}/svc.sh" uninstall 2>/dev/null || true
+                fi
+            fi
         }
     else
         _warn "Could not deregister '${runner_name}'. Remove it manually: https://github.com/organizations/${ORG}/settings/actions/runners"
+        # Still uninstall the service unit so systemd is left clean.
+        if [ -f "${runner_dir}/svc.sh" ]; then
+            local os
+            os="$(uname -s)"
+            if [ "$os" = "Linux" ]; then
+                sudo "${runner_dir}/svc.sh" uninstall 2>/dev/null || true
+            else
+                "${runner_dir}/svc.sh" uninstall 2>/dev/null || true
+            fi
+        fi
     fi
 }
 
