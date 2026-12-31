@@ -30,7 +30,7 @@ jobs:
     name: Upload succeeds with valid report
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy benchmark report
         run: |
@@ -65,7 +65,7 @@ jobs:
     name: Fails when report file is missing
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run post-benchmark-report with missing file
         id: upload
@@ -91,7 +91,7 @@ jobs:
     name: Warns but succeeds when fail_on_error is false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run post-benchmark-report with missing file (no fail)
         id: upload
@@ -116,7 +116,7 @@ jobs:
     name: Default inputs are resolved from github context
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy benchmark report
         run: |
@@ -170,7 +170,7 @@ jobs:
     name: list_name defaults to list_code when not provided
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy benchmark report
         run: |
@@ -211,7 +211,7 @@ jobs:
     name: Custom pagination and sorting params are passed correctly
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy benchmark report
         run: |
@@ -264,7 +264,7 @@ jobs:
     name: api_token is sent as Bearer auth header
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy benchmark report
         run: |
@@ -305,7 +305,7 @@ jobs:
     name: Custom run_id is passed to data upload
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy benchmark report
         run: |
@@ -355,7 +355,7 @@ jobs:
     name: Object values are extracted by sub-field names
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create benchmark report with object values
         run: |
@@ -404,7 +404,7 @@ jobs:
     name: Validation fails when report values are not objects
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create report with array values (invalid format)
         run: |
@@ -439,7 +439,7 @@ jobs:
     name: Validation warns when report is missing expected fields
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create report with missing sub-fields
         run: |
