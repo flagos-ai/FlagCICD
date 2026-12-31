@@ -30,7 +30,7 @@ jobs:
     name: Upload succeeds with valid report
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy pytest report
         run: echo '{"tests":[]}' > report.json
@@ -55,7 +55,7 @@ jobs:
     name: Fails when report file is missing
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run post-pytest-report with missing file
         id: upload
@@ -79,7 +79,7 @@ jobs:
     name: Warns but succeeds when fail_on_error is false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run post-pytest-report with missing file (no fail)
         id: upload
@@ -102,7 +102,7 @@ jobs:
     name: Fails when api_token is empty
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy pytest report
         run: echo '{"tests":[]}' > report.json
@@ -128,7 +128,7 @@ jobs:
     name: api_token is sent as Bearer auth header
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy pytest report
         run: echo '{"tests":[]}' > report.json
@@ -160,7 +160,7 @@ jobs:
     name: Default inputs are resolved from github context
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy pytest report
         run: echo '{"tests":[]}' > report.json
@@ -192,7 +192,7 @@ jobs:
     name: Optional fields pr_id and runner_set_name are passed correctly
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Create dummy pytest report
         run: echo '{"tests":[]}' > report.json
